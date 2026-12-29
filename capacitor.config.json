@@ -1,0 +1,11 @@
+{
+  "appId": "site.sdmachine.admin",
+  "appName": "SDM Members",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
