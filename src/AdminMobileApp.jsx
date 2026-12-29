@@ -63,9 +63,7 @@ export default function AdminMobileApp() {
   const [booting, setBooting] = useState(true)
   const [tab, setTab] = useState('members') // members | activity | orders | bookings | tickets | storage
 
-  // Auth state
-  const [authMode, setAuthMode] = useState('login')
-  const [fullName, setFullName] = useState('')
+  // Auth state (Sign In only — locked to primary admin email)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
@@ -97,7 +95,10 @@ export default function AdminMobileApp() {
   const [storageFolder, setStorageFolder] = useState('')
   const [uploading, setUploading] = useState(false)
 
-  const isAllowed = user && (user.role === 'admin' || user.role === 'staff')
+  const isAllowed =
+    user &&
+    user.role === 'admin' &&
+    String(user.email || '').toLowerCase() === 'thasifyahiya214@gmail.com'
 
   useEffect(() => {
     api.me()
@@ -179,9 +180,14 @@ export default function AdminMobileApp() {
     setNotice('')
     setLoading(true)
     try {
-      const res = authMode === 'signup'
-        ? await api.register({ name: fullName, email, password })
-        : await api.login({ email, password })
+      const res = await api.login({ email, password })
+      if (
+        res.user?.role !== 'admin' ||
+        String(res.user?.email || '').toLowerCase() !== 'thasifyahiya214@gmail.com'
+      ) {
+        await api.logout().catch(() => {})
+        throw new Error('Unauthorized: only the primary SDM admin account can access this app.')
+      }
       setUser(res.user)
     } catch (err) {
       setError(err.message)
@@ -249,21 +255,13 @@ export default function AdminMobileApp() {
             </p>
           </div>
           <div className="p-6 space-y-4">
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F4F5FF] border border-[#E2E5F1]">
-              <button
-                type="button"
-                onClick={() => { setAuthMode('login'); setError('') }}
-                className={`py-2 rounded-lg text-xs font-bold ${authMode === 'login' ? 'bg-[#673DE6] text-white' : 'text-[#54577A]'}`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => { setAuthMode('signup'); setError('') }}
-                className={`py-2 rounded-lg text-xs font-bold ${authMode === 'signup' ? 'bg-[#673DE6] text-white' : 'text-[#54577A]'}`}
-              >
-                Admin Setup
-              </button>
+            <div className="text-center">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#673DE6]">
+                Private Admin Sign In
+              </p>
+              <p className="text-[11px] text-[#54577A] mt-1">
+                Authorized SDM administrator access only.
+              </p>
             </div>
 
             {error && (
@@ -274,30 +272,22 @@ export default function AdminMobileApp() {
             )}
 
             <form onSubmit={handleAuth} className="space-y-3">
-              {authMode === 'signup' && (
-                <input
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Full Name"
-                  className="w-full px-3.5 py-3 rounded-xl border border-[#E2E5F1] text-sm focus:border-[#673DE6] focus:outline-none"
-                />
-              )}
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@sdmachine.site"
+                placeholder="Admin Email"
+                autoComplete="email"
                 className="w-full px-3.5 py-3 rounded-xl border border-[#E2E5F1] text-sm focus:border-[#673DE6] focus:outline-none"
               />
               <input
                 type="password"
                 required
-                minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
+                autoComplete="current-password"
                 className="w-full px-3.5 py-3 rounded-xl border border-[#E2E5F1] text-sm focus:border-[#673DE6] focus:outline-none"
               />
               <button
@@ -306,11 +296,11 @@ export default function AdminMobileApp() {
                 className="w-full py-3 rounded-xl bg-[#673DE6] text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>{authMode === 'signup' ? 'Create Admin Account' : 'Open SDM Access App'}</span>
+                <span>Sign In to SDM Access App</span>
               </button>
             </form>
             <p className="text-[11px] text-[#54577A] text-center">
-              Register with <code className="font-mono text-[#673DE6] font-bold">admin@sdmachine.site</code> for full admin access.
+              Protected by Supabase Auth &amp; Row-Level Security.
             </p>
           </div>
         </div>
@@ -488,28 +478,33 @@ export default function AdminMobileApp() {
 
                     {user.role === 'admin' && (
                       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E5F1]">
-                        <button
-                          type="button"
-                          onClick={() => updateAccess(m, { status: isSuspended ? 'active' : 'suspended' })}
-                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold ${
-                            isSuspended
-                              ? 'bg-[#00B090] text-white'
-                              : 'bg-red-50 text-red-600 border border-red-200'
-                          }`}
-                        >
-                          {isSuspended ? <UserCheck className="h-3.5 w-3.5" /> : <UserX className="h-3.5 w-3.5" />}
-                          <span>{isSuspended ? 'Restore Access' : 'Suspend Access'}</span>
-                        </button>
+                        {String(m.email || '').toLowerCase() !== 'thasifyahiya214@gmail.com' ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => updateAccess(m, { status: isSuspended ? 'active' : 'suspended' })}
+                              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold ${
+                                isSuspended
+                                  ? 'bg-[#00B090] text-white'
+                                  : 'bg-red-50 text-red-600 border border-red-200'
+                              }`}
+                            >
+                              {isSuspended ? <UserCheck className="h-3.5 w-3.5" /> : <UserX className="h-3.5 w-3.5" />}
+                              <span>{isSuspended ? 'Restore Access' : 'Suspend Access'}</span>
+                            </button>
 
-                        <select
-                          value={m.role}
-                          onChange={(e) => updateAccess(m, { role: e.target.value })}
-                          className="px-2.5 py-1.5 rounded-xl border border-[#E2E5F1] bg-white text-[11px] font-bold"
-                        >
-                          <option value="customer">Customer</option>
-                          <option value="staff">Staff</option>
-                          <option value="admin">Admin</option>
-                        </select>
+                            <select
+                              value={m.role}
+                              onChange={(e) => updateAccess(m, { role: e.target.value })}
+                              className="px-2.5 py-1.5 rounded-xl border border-[#E2E5F1] bg-white text-[11px] font-bold"
+                            >
+                              <option value="customer">Customer</option>
+                              <option value="staff">Staff</option>
+                            </select>
+                          </>
+                        ) : (
+                          <span className="text-[11px] font-bold text-[#673DE6]">Primary Owner (Full Access)</span>
+                        )}
 
                         {m.role === 'staff' && (
                           <button
